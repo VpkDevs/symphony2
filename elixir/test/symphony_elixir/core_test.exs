@@ -673,6 +673,7 @@ defmodule SymphonyElixir.CoreTest do
     assert prompt =~ "Title: Make fallback prompt useful"
     assert prompt =~ "Body:"
     assert prompt =~ "Include enough issue context to start working."
+    refute prompt =~ "Blocking Issues:"
     assert Config.workflow_prompt() =~ "{{ issue.identifier }}"
     assert Config.workflow_prompt() =~ "{{ issue.title }}"
     assert Config.workflow_prompt() =~ "{{ issue.description }}"
@@ -695,6 +696,29 @@ defmodule SymphonyElixir.CoreTest do
     assert prompt =~ "Identifier: MT-778"
     assert prompt =~ "Title: Handle empty body"
     assert prompt =~ "No description provided."
+  end
+
+  test "prompt builder default template includes blocking issue context when blocked_by is non-empty" do
+    write_workflow_file!(Workflow.workflow_file_path(), prompt: "")
+
+    issue = %Issue{
+      identifier: "MT-779",
+      title: "Blocked by peer issue",
+      description: "Waiting on a dependency.",
+      state: "Todo",
+      url: "https://example.org/issues/MT-779",
+      labels: [],
+      blocked_by: [
+        %{id: "issue-dep", identifier: "MT-100", state: "In Progress"},
+        %{id: "issue-dep2", identifier: "MT-101", state: "Todo"}
+      ]
+    }
+
+    prompt = PromptBuilder.build_prompt(issue)
+
+    assert prompt =~ "Blocking Issues:"
+    assert prompt =~ "MT-100 (In Progress)"
+    assert prompt =~ "MT-101 (Todo)"
   end
 
   test "prompt builder reports workflow load failures separately from template parse errors" do

@@ -258,12 +258,8 @@ defmodule SymphonyElixir.Orchestrator do
   end
 
   @doc false
-  @spec reconcile_issue_states_for_test([Issue.t()], term()) :: term()
+  @spec reconcile_issue_states_for_test([Issue.t()], State.t()) :: State.t()
   def reconcile_issue_states_for_test(issues, %State{} = state) when is_list(issues) do
-    reconcile_running_issue_states(issues, state, active_state_set(), terminal_state_set())
-  end
-
-  def reconcile_issue_states_for_test(issues, state) when is_list(issues) do
     reconcile_running_issue_states(issues, state, active_state_set(), terminal_state_set())
   end
 
@@ -468,7 +464,6 @@ defmodule SymphonyElixir.Orchestrator do
   end
 
   defp issue_created_at_sort_key(%Issue{}), do: 9_223_372_036_854_775_807
-  defp issue_created_at_sort_key(_issue), do: 9_223_372_036_854_775_807
 
   defp should_dispatch_issue?(
          %Issue{} = issue,
