@@ -73,18 +73,9 @@ defmodule SymphonyElixir.Codex.DynamicTool do
   end
 
   defp normalize_linear_graphql_arguments(arguments) when is_map(arguments) do
-    case normalize_query(arguments) do
-      {:ok, query} ->
-        case normalize_variables(arguments) do
-          {:ok, variables} ->
-            {:ok, query, variables}
-
-          {:error, reason} ->
-            {:error, reason}
-        end
-
-      {:error, reason} ->
-        {:error, reason}
+    with {:ok, query} <- normalize_query(arguments),
+         {:ok, variables} <- normalize_variables(arguments) do
+      {:ok, query, variables}
     end
   end
 
@@ -118,20 +109,16 @@ defmodule SymphonyElixir.Codex.DynamicTool do
         _ -> true
       end
 
-    %{
-      "success" => success,
-      "contentItems" => [
-        %{
-          "type" => "inputText",
-          "text" => encode_payload(response)
-        }
-      ]
-    }
+    build_response(success, response)
   end
 
   defp failure_response(payload) do
+    build_response(false, payload)
+  end
+
+  defp build_response(success, payload) do
     %{
-      "success" => false,
+      "success" => success,
       "contentItems" => [
         %{
           "type" => "inputText",

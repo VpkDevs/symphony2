@@ -30,17 +30,11 @@ defmodule SymphonyElixir.Workspace do
   end
 
   defp ensure_workspace(workspace) do
-    cond do
-      File.dir?(workspace) ->
-        clean_tmp_artifacts(workspace)
-        {:ok, false}
-
-      File.exists?(workspace) ->
-        File.rm_rf!(workspace)
-        create_workspace(workspace)
-
-      true ->
-        create_workspace(workspace)
+    if File.dir?(workspace) do
+      clean_tmp_artifacts(workspace)
+      {:ok, false}
+    else
+      create_workspace(workspace)
     end
   end
 
@@ -122,41 +116,32 @@ defmodule SymphonyElixir.Workspace do
     end)
   end
 
-  defp maybe_run_after_create_hook(workspace, issue_context, created?) do
-    case created? do
-      true ->
-        case Config.workspace_hooks()[:after_create] do
-          nil ->
-            :ok
+  defp maybe_run_after_create_hook(_workspace, _issue_context, false), do: :ok
 
-          command ->
-            run_hook(command, workspace, issue_context, "after_create")
-        end
-
-      false ->
-        :ok
+  defp maybe_run_after_create_hook(workspace, issue_context, true) do
+    case Config.workspace_hooks()[:after_create] do
+      nil -> :ok
+      command -> run_hook(command, workspace, issue_context, "after_create")
     end
   end
 
   defp maybe_run_before_remove_hook(workspace) do
-    case File.dir?(workspace) do
-      true ->
-        case Config.workspace_hooks()[:before_remove] do
-          nil ->
-            :ok
+    if File.dir?(workspace) do
+      case Config.workspace_hooks()[:before_remove] do
+        nil ->
+          :ok
 
-          command ->
-            run_hook(
-              command,
-              workspace,
-              %{issue_id: nil, issue_identifier: Path.basename(workspace)},
-              "before_remove"
-            )
-            |> ignore_hook_failure()
-        end
-
-      false ->
-        :ok
+        command ->
+          run_hook(
+            command,
+            workspace,
+            %{issue_id: nil, issue_identifier: Path.basename(workspace)},
+            "before_remove"
+          )
+          |> ignore_hook_failure()
+      end
+    else
+      :ok
     end
   end
 
@@ -201,12 +186,10 @@ defmodule SymphonyElixir.Workspace do
   defp sanitize_hook_output_for_log(output, max_bytes \\ 2_048) do
     binary_output = IO.iodata_to_binary(output)
 
-    case byte_size(binary_output) <= max_bytes do
-      true ->
-        binary_output
-
-      false ->
-        binary_part(binary_output, 0, max_bytes) <> "... (truncated)"
+    if byte_size(binary_output) <= max_bytes do
+      binary_output
+    else
+      binary_part(binary_output, 0, max_bytes) <> "... (truncated)"
     end
   end
 

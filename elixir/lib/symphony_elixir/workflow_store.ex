@@ -132,9 +132,6 @@ defmodule SymphonyElixir.WorkflowStore do
     with {:ok, workflow} <- Workflow.load(path),
          {:ok, stamp} <- current_stamp(path) do
       {:ok, %State{path: path, stamp: stamp, workflow: workflow}}
-    else
-      {:error, reason} ->
-        {:error, reason}
     end
   end
 
@@ -142,8 +139,6 @@ defmodule SymphonyElixir.WorkflowStore do
     with {:ok, stat} <- File.stat(path, time: :posix),
          {:ok, content} <- File.read(path) do
       {:ok, {stat.mtime, stat.size, :erlang.phash2(content)}}
-    else
-      {:error, reason} -> {:error, reason}
     end
   end
 

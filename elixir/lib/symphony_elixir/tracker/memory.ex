@@ -5,7 +5,7 @@ defmodule SymphonyElixir.Tracker.Memory do
 
   @behaviour SymphonyElixir.Tracker
 
-  alias SymphonyElixir.Linear.Issue
+  alias SymphonyElixir.{IssueUtils, Linear.Issue}
 
   @spec fetch_candidate_issues() :: {:ok, [Issue.t()]} | {:error, term()}
   def fetch_candidate_issues do
@@ -16,12 +16,13 @@ defmodule SymphonyElixir.Tracker.Memory do
   def fetch_issues_by_states(state_names) do
     normalized_states =
       state_names
-      |> Enum.map(&normalize_state/1)
+      |> Enum.filter(&is_binary/1)
+      |> Enum.map(&IssueUtils.normalize_issue_state/1)
       |> MapSet.new()
 
     {:ok,
      Enum.filter(issue_entries(), fn %Issue{state: state} ->
-       MapSet.member?(normalized_states, normalize_state(state))
+       is_binary(state) and MapSet.member?(normalized_states, IssueUtils.normalize_issue_state(state))
      end)}
   end
 
@@ -61,12 +62,4 @@ defmodule SymphonyElixir.Tracker.Memory do
       _ -> :ok
     end
   end
-
-  defp normalize_state(state) when is_binary(state) do
-    state
-    |> String.trim()
-    |> String.downcase()
-  end
-
-  defp normalize_state(_state), do: ""
 end
