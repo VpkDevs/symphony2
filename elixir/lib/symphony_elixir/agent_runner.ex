@@ -5,11 +5,11 @@ defmodule SymphonyElixir.AgentRunner do
 
   require Logger
   alias SymphonyElixir.Codex.AppServer
-  alias SymphonyElixir.{Config, Linear.Issue, PromptBuilder, Tracker, Workspace}
+  alias SymphonyElixir.{Config, IssueUtils, Linear.Issue, PromptBuilder, Tracker, Workspace}
 
   @spec run(map(), pid() | nil, keyword()) :: :ok | no_return()
   def run(issue, codex_update_recipient \\ nil, opts \\ []) do
-    Logger.info("Starting agent run for #{issue_context(issue)}")
+    Logger.info("Starting agent run for #{IssueUtils.issue_context(issue)}")
 
     case Workspace.create_for_issue(issue) do
       {:ok, workspace} ->
@@ -19,16 +19,16 @@ defmodule SymphonyElixir.AgentRunner do
             :ok
           else
             {:error, reason} ->
-              Logger.error("Agent run failed for #{issue_context(issue)}: #{inspect(reason)}")
-              raise RuntimeError, "Agent run failed for #{issue_context(issue)}: #{inspect(reason)}"
+              Logger.error("Agent run failed for #{IssueUtils.issue_context(issue)}: #{inspect(reason)}")
+              raise RuntimeError, "Agent run failed for #{IssueUtils.issue_context(issue)}: #{inspect(reason)}"
           end
         after
           Workspace.run_after_run_hook(workspace, issue)
         end
 
       {:error, reason} ->
-        Logger.error("Agent run failed for #{issue_context(issue)}: #{inspect(reason)}")
-        raise RuntimeError, "Agent run failed for #{issue_context(issue)}: #{inspect(reason)}"
+        Logger.error("Agent run failed for #{IssueUtils.issue_context(issue)}: #{inspect(reason)}")
+        raise RuntimeError, "Agent run failed for #{IssueUtils.issue_context(issue)}: #{inspect(reason)}"
     end
   end
 
@@ -69,11 +69,11 @@ defmodule SymphonyElixir.AgentRunner do
              issue,
              on_message: codex_message_handler(codex_update_recipient, issue)
            ) do
-      Logger.info("Completed agent run for #{issue_context(issue)} session_id=#{turn_session[:session_id]} workspace=#{workspace} turn=#{turn_number}/#{max_turns}")
+      Logger.info("Completed agent run for #{IssueUtils.issue_context(issue)} session_id=#{turn_session[:session_id]} workspace=#{workspace} turn=#{turn_number}/#{max_turns}")
 
       case continue_with_issue?(issue, issue_state_fetcher) do
         {:continue, refreshed_issue} when turn_number < max_turns ->
-          Logger.info("Continuing agent run for #{issue_context(refreshed_issue)} after normal turn completion turn=#{turn_number}/#{max_turns}")
+          Logger.info("Continuing agent run for #{IssueUtils.issue_context(refreshed_issue)} after normal turn completion turn=#{turn_number}/#{max_turns}")
 
           do_run_codex_turns(
             app_session,
@@ -87,7 +87,7 @@ defmodule SymphonyElixir.AgentRunner do
           )
 
         {:continue, refreshed_issue} ->
-          Logger.info("Reached agent.max_turns for #{issue_context(refreshed_issue)} with issue still active; returning control to orchestrator")
+          Logger.info("Reached agent.max_turns for #{IssueUtils.issue_context(refreshed_issue)} with issue still active; returning control to orchestrator")
 
           :ok
 
@@ -134,21 +134,11 @@ defmodule SymphonyElixir.AgentRunner do
   defp continue_with_issue?(issue, _issue_state_fetcher), do: {:done, issue}
 
   defp active_issue_state?(state_name) when is_binary(state_name) do
-    normalized_state = normalize_issue_state(state_name)
+    normalized_state = IssueUtils.normalize_issue_state(state_name)
 
     Config.linear_active_states()
-    |> Enum.any?(fn active_state -> normalize_issue_state(active_state) == normalized_state end)
+    |> Enum.any?(fn active_state -> IssueUtils.normalize_issue_state(active_state) == normalized_state end)
   end
 
   defp active_issue_state?(_state_name), do: false
-
-  defp normalize_issue_state(state_name) when is_binary(state_name) do
-    state_name
-    |> String.trim()
-    |> String.downcase()
-  end
-
-  defp issue_context(%Issue{id: issue_id, identifier: identifier}) do
-    "issue_id=#{issue_id} issue_identifier=#{identifier}"
-  end
 end
