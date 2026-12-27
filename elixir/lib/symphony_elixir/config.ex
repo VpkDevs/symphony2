@@ -21,6 +21,10 @@ defmodule SymphonyElixir.Config do
   {% else %}
   No description provided.
   {% endif %}
+  {% assign blocker_count = issue.blocked_by | size %}{% if blocker_count > 0 %}
+  Blocking Issues:
+  {% for blocker in issue.blocked_by %}- {{ blocker.identifier }} ({{ blocker.state }})
+  {% endfor %}{% endif %}
   """
   @default_poll_interval_ms 30_000
   @default_workspace_root Path.join(System.tmp_dir!(), "symphony_workspaces")
